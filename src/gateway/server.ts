@@ -7,6 +7,7 @@ import { ChatIngestor, parseChatExportFile } from "../memory/ingestors/chatInges
 import { DocumentIngestor } from "../memory/ingestors/documentIngestor.js";
 import type { MemoryStore, Sensitivity, SourceType, VectorStore } from "../memory/types.js";
 import { ProjectIndexer } from "../projects/indexer.js";
+import { renderDashboardHtml } from "./dashboard.js";
 
 export interface GatewayDeps {
   config: AppConfig;
@@ -22,9 +23,10 @@ export function createGatewayServer(deps: GatewayDeps): FastifyInstance {
   const chatIngestor = new ChatIngestor(deps.db, deps.memoryStore);
   const projectIndexer = new ProjectIndexer(deps.db, deps.memoryStore);
 
-  // Local bearer token authentication (skip /health)
+  // Local bearer token authentication (skip /health and static web UI shell)
   app.addHook("onRequest", async (request, reply) => {
-    if (request.url === "/health") return;
+    const pathname = request.url.split("?")[0];
+    if (pathname === "/health" || pathname === "/" || pathname === "/ui") return;
     const authHeader = request.headers.authorization;
     const expected = `Bearer ${deps.config.bearerToken}`;
     if (authHeader !== expected) {
@@ -36,6 +38,14 @@ export function createGatewayServer(deps: GatewayDeps): FastifyInstance {
       });
       return reply.code(401).send({ error: "Unauthorized" });
     }
+  });
+
+  app.get("/", async (_request, reply) => {
+    return reply.type("text/html; charset=utf-8").send(renderDashboardHtml());
+  });
+
+  app.get("/ui", async (_request, reply) => {
+    return reply.type("text/html; charset=utf-8").send(renderDashboardHtml());
   });
 
   app.get("/health", async () => {

@@ -50,13 +50,15 @@ chroma run --path ./chroma --port 8000
 
 > If Chroma is not running, the agent automatically falls back to SQLite chunk search without crashing.
 
-### 2. Start the Personal Gateway
+### 2. Start the Personal Gateway & Web Interface
 
 ```powershell
 npm.cmd run gateway
 ```
 
 By default, the gateway listens on `http://127.0.0.1:3456` and prints a generated bearer token (unless `GATEWAY_TOKEN` is set in your environment).
+
+Open `http://127.0.0.1:3456/` in your browser, paste the printed Bearer Token into the top bar, and click **Connect** to access all Memory, Ingestion, Project, and Audit endpoints from the web dashboard.
 
 ### 3. Connect MCP Tools to VS Code or Claude Desktop
 

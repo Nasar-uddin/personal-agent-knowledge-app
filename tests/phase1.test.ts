@@ -101,6 +101,11 @@ describe("Phase 1: Foundation", () => {
       audit,
     });
 
+    const ui = await app.inject({ method: "GET", url: "/" });
+    expect(ui.statusCode).toBe(200);
+    expect(ui.headers["content-type"]).toContain("text/html");
+    expect(ui.body).toContain("Graphini Personal Agent");
+
     const health = await app.inject({ method: "GET", url: "/health" });
     expect(health.statusCode).toBe(200);
     expect(health.json().status).toBe("ok");
