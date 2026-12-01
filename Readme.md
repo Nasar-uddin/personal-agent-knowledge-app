@@ -113,12 +113,19 @@ node dist/cli/index.js import-chat ./exports/chat.json --project graphini --titl
 node dist/cli/index.js index-project .
 ```
 
-### MCP Tools (in VS Code Chat / Claude)
+### MCP Tools & `/` Slash Prompts (in VS Code Chat / Claude)
 
-Once connected, your AI client can invoke:
+Once connected, you can type `/` in VS Code Chat to invoke the built-in prompts directly:
+
+- `/personal-agent-memory` (or MCP prompt `/mcp.personal-agent-memory.memory`) — Run any custom instruction (list memories, generate project memory, remember, search, forget).
+- `/list-memories` (or MCP prompt `/mcp.personal-agent-memory.list-memories`) — List all stored memories (optionally filtered by project).
+- `/generate-project-memory` (or MCP prompt `/mcp.personal-agent-memory.generate-project-memory`) — Index/analyze the current project and save durable architecture & stack memories.
+- MCP prompt `/mcp.personal-agent-project.project-agent` — Run custom instructions using indexed project understanding and Git tools.
+
+Your AI client can also invoke these MCP tools directly:
 
 - `remember_fact(content, project?, sensitivity?, summary?)` — Store a confirmed fact (`secret` sensitivity is blocked from memory storage).
-- `search_memory(query, projectId?, sourceType?, maxSensitivity?, limit?)` — Search memories with project/sensitivity filtering and source citations.
+- `search_memory(query?, projectId?, sourceType?, maxSensitivity?, limit?)` — Search memories (leave `query` empty to list all) with project/sensitivity filtering and source citations.
 - `update_memory(id, content, summary?)` — Update an existing memory across SQLite and Chroma.
 - `forget_memory(id)` — Soft-delete a memory and remove its chunks.
 - `list_project_memories(project, maxSensitivity?)` — List memories scoped to a project.

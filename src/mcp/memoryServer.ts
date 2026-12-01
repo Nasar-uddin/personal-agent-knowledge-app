@@ -19,9 +19,9 @@ export function createMemoryMcpServer(deps: MemoryMcpDeps): McpServer {
 
   server.tool(
     "search_memory",
-    "Search personal memories, notes, documents, and knowledge with optional project and sensitivity filters.",
+    "Search personal memories, notes, documents, and knowledge (leave query empty to list all memories).",
     {
-      query: z.string().min(1).describe("Search query text"),
+      query: z.string().optional().default("").describe("Search query text (optional; empty lists all)"),
       projectId: z.string().optional().describe("Optional project ID to scope search"),
       sourceType: z
         .enum(["chat", "note", "document", "code", "web"])
@@ -265,6 +265,91 @@ export function createMemoryMcpServer(deps: MemoryMcpDeps): McpServer {
         content: [{ type: "text", text: JSON.stringify(rows, null, 2) }],
       };
     },
+  );
+
+  server.registerPrompt(
+    "memory",
+    {
+      title: "Personal Agent Memory",
+      description:
+        "Run any memory instruction (list memories, generate project memory, remember, search, or forget).",
+      argsSchema: {
+        instruction: z
+          .string()
+          .optional()
+          .describe("Custom instruction, e.g. 'show me the list of memory' or 'generate memory for this project'"),
+        project: z.string().optional().describe("Optional project ID"),
+      },
+    },
+    ({ instruction, project }) => ({
+      messages: [
+        {
+          role: "user",
+          content: {
+            type: "text",
+            text: [
+              "Use the personal-agent-memory MCP tools to handle this request:",
+              instruction?.trim() || "Show me the list of all stored memories.",
+              project ? `Scope to project: ${project}` : "",
+              "Available tools: search_memory (empty query lists all), list_project_memories, remember_fact, update_memory, forget_memory, search_conversation_history.",
+            ]
+              .filter(Boolean)
+              .join("\n"),
+          },
+        },
+      ],
+    }),
+  );
+
+  server.registerPrompt(
+    "list-memories",
+    {
+      title: "List Memories",
+      description: "Show the list of stored memories (optionally filtered by project ID).",
+      argsSchema: {
+        project: z.string().optional().describe("Optional project ID"),
+      },
+    },
+    ({ project }) => ({
+      messages: [
+        {
+          role: "user",
+          content: {
+            type: "text",
+            text: project
+              ? `Call list_project_memories with project="${project}" and present the memories clearly with their IDs, summaries, and sensitivity.`
+              : `Call search_memory with query="" to list all stored memories and present them clearly with their IDs, projectId, summaries, and sensitivity.`,
+          },
+        },
+      ],
+    }),
+  );
+
+  server.registerPrompt(
+    "generate-project-memory",
+    {
+      title: "Generate Project Memory",
+      description: "Analyze a project and save durable architecture, stack, and workflow memories.",
+      argsSchema: {
+        project: z.string().optional().describe("Project ID or name (defaults to current workspace)"),
+      },
+    },
+    ({ project }) => ({
+      messages: [
+        {
+          role: "user",
+          content: {
+            type: "text",
+            text: [
+              `Generate durable project memories${project ? ` for project "${project}"` : " for the current workspace"}.`,
+              "1. Inspect the project (using index_project / get_project_overview if available, or workspace files).",
+              "2. Summarize key facts: tech stack, architecture, build/test commands, and conventions.",
+              "3. Store each confirmed fact using remember_fact with the appropriate project ID (never store secrets).",
+            ].join("\n"),
+          },
+        },
+      ],
+    }),
   );
 
   return server;

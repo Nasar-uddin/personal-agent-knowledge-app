@@ -291,6 +291,36 @@ export function registerProjectTools(
     },
   );
 
+  server.registerPrompt(
+    "project-agent",
+    {
+      title: "Personal Agent Project",
+      description: "Run any custom instruction using indexed project understanding and Git tools.",
+      argsSchema: {
+        instruction: z.string().describe("Custom instruction for the project"),
+        project: z.string().optional().describe("Optional project ID, name, or root path"),
+      },
+    },
+    ({ instruction, project }) => ({
+      messages: [
+        {
+          role: "user",
+          content: {
+            type: "text",
+            text: [
+              "Use the personal-agent-project MCP tools to fulfill this instruction:",
+              instruction,
+              project ? `Target project: ${project}` : "",
+              "Available tools: index_project, get_project_overview, search_code, find_symbol, get_file_dependencies, git_status, git_diff, run_tests, propose_patch, apply_patch.",
+            ]
+              .filter(Boolean)
+              .join("\n"),
+          },
+        },
+      ],
+    }),
+  );
+
   return indexer;
 }
 
