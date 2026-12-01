@@ -7,3 +7,4 @@ Use the `personal-agent-memory` (and `personal-agent-project` if needed) MCP too
 - **Generate memory for this project:** Index/inspect the current workspace (e.g. `index_project` / `get_project_overview`), extract key architecture, stack, and command facts, and save them with `remember_fact`.
 - **Remember / Update / Forget:** Call `remember_fact`, `update_memory`, or `forget_memory` (never store `secret` values in memory).
 - **Custom instructions:** Follow the user's extra instructions using the MCP tools above.
+- **Keep memory synced & notify user:** Record project changes in `personal-agent-memory` and always append the highlighted `> [!NOTE]` MCP Change short note at the end of the chat response whenever an MCP mutation occurs.

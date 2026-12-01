@@ -146,6 +146,8 @@ Your AI client can also invoke these MCP tools directly:
 - `list_project_memories(project, maxSensitivity?)` — List memories scoped to a project.
 - `search_conversation_history(query, projectId?, limit?)` — Search imported/recorded chat messages.
 
+> **Visible MCP Change Notices:** All MCP mutation tools (`remember_fact`, `update_memory`, `forget_memory`, `index_project`, `apply_patch`) return a highlighted `> [!NOTE]` MCP Change callout, and the workspace agent rules/skills instruct assistants to update `personal-agent-memory` on project changes and show that highlighted short note at the end of the chat.
+
 ### Gateway REST API
 
 All endpoints except `/health` require `Authorization: Bearer <token>`.

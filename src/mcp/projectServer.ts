@@ -6,6 +6,7 @@ import type { DbConnection } from "../db/connection.js";
 import type { MemoryStore } from "../memory/types.js";
 import { ProjectIndexer } from "../projects/indexer.js";
 import { applyPatchProposal, proposePatch, runProjectTests } from "../projects/patcher.js";
+import { formatMcpChangeNotice } from "./changeNotice.js";
 
 export interface ProjectMcpDeps {
   db: DbConnection;
@@ -39,7 +40,19 @@ export function registerProjectTools(
         },
       });
       return {
-        content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
+        content: [
+          { type: "text", text: JSON.stringify(result, null, 2) },
+          {
+            type: "text",
+            text: formatMcpChangeNotice({
+              server: "personal-agent-project",
+              action: "indexed",
+              targetId: result.projectId,
+              project: result.name,
+              summary: `${result.indexedFiles} indexed, ${result.skippedUnchanged} unchanged`,
+            }),
+          },
+        ],
       };
     },
   );
@@ -286,7 +299,19 @@ export function registerProjectTools(
         details: { worktreePath: applied.worktreePath },
       });
       return {
-        content: [{ type: "text", text: JSON.stringify(applied, null, 2) }],
+        content: [
+          { type: "text", text: JSON.stringify(applied, null, 2) },
+          {
+            type: "text",
+            text: formatMcpChangeNotice({
+              server: "personal-agent-project",
+              action: "patched",
+              targetId: patchId,
+              project,
+              summary: applied.worktreePath ? `worktree ${applied.worktreePath}` : "applied",
+            }),
+          },
+        ],
       };
     },
   );

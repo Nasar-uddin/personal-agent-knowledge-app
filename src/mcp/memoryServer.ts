@@ -4,6 +4,9 @@ import { z } from "zod";
 import type { AuditLogger } from "../db/audit.js";
 import type { DbConnection } from "../db/connection.js";
 import type { MemoryStore, Sensitivity, SourceType } from "../memory/types.js";
+import { formatMcpChangeNotice } from "./changeNotice.js";
+
+export { formatMcpChangeNotice };
 
 export interface MemoryMcpDeps {
   db: DbConnection;
@@ -17,22 +20,25 @@ export function createMemoryMcpServer(deps: MemoryMcpDeps): McpServer {
     version: "0.1.0",
   });
 
-  server.tool(
+  server.registerTool(
     "search_memory",
-    "Search personal memories, notes, documents, and knowledge (leave query empty to list all memories).",
     {
-      query: z.string().optional().default("").describe("Search query text (optional; empty lists all)"),
-      projectId: z.string().optional().describe("Optional project ID to scope search"),
-      sourceType: z
-        .enum(["chat", "note", "document", "code", "web"])
-        .optional()
-        .describe("Optional source type filter"),
-      maxSensitivity: z
-        .enum(["normal", "private", "secret"])
-        .optional()
-        .default("private")
-        .describe("Maximum sensitivity level to return"),
-      limit: z.number().int().min(1).max(50).optional().default(10),
+      description:
+        "Search personal memories, notes, documents, and knowledge (leave query empty to list all memories).",
+      inputSchema: {
+        query: z.string().optional().default("").describe("Search query text (optional; empty lists all)"),
+        projectId: z.string().optional().describe("Optional project ID to scope search"),
+        sourceType: z
+          .enum(["chat", "note", "document", "code", "web"])
+          .optional()
+          .describe("Optional source type filter"),
+        maxSensitivity: z
+          .enum(["normal", "private", "secret"])
+          .optional()
+          .default("private")
+          .describe("Maximum sensitivity level to return"),
+        limit: z.number().int().min(1).max(50).optional().default(10),
+      },
     },
     async ({ query, projectId, sourceType, maxSensitivity, limit }) => {
       const results = await deps.memoryStore.search(query, {
@@ -75,18 +81,20 @@ export function createMemoryMcpServer(deps: MemoryMcpDeps): McpServer {
     },
   );
 
-  server.tool(
+  server.registerTool(
     "remember_fact",
-    "Store a confirmed personal or project fact in long-term memory.",
     {
-      content: z.string().min(1).describe("Fact or note content to remember"),
-      project: z.string().optional().describe("Optional project ID"),
-      sensitivity: z
-        .enum(["normal", "private", "secret"])
-        .optional()
-        .default("normal")
-        .describe("Sensitivity level"),
-      summary: z.string().optional().describe("Optional short summary"),
+      description: "Store a confirmed personal or project fact in long-term memory.",
+      inputSchema: {
+        content: z.string().min(1).describe("Fact or note content to remember"),
+        project: z.string().optional().describe("Optional project ID"),
+        sensitivity: z
+          .enum(["normal", "private", "secret"])
+          .optional()
+          .default("normal")
+          .describe("Sensitivity level"),
+        summary: z.string().optional().describe("Optional short summary"),
+      },
     },
     async ({ content, project, sensitivity, summary }) => {
       if (sensitivity === "secret") {
@@ -134,18 +142,30 @@ export function createMemoryMcpServer(deps: MemoryMcpDeps): McpServer {
             type: "text",
             text: JSON.stringify(memory, null, 2),
           },
+          {
+            type: "text",
+            text: formatMcpChangeNotice({
+              server: "personal-agent-memory",
+              action: "remembered",
+              targetId: memory.id,
+              project: memory.projectId,
+              summary: memory.summary,
+            }),
+          },
         ],
       };
     },
   );
 
-  server.tool(
+  server.registerTool(
     "update_memory",
-    "Correct or update an existing memory by ID.",
     {
-      id: z.string().min(1).describe("Memory ID"),
-      content: z.string().min(1).describe("Updated content"),
-      summary: z.string().optional().describe("Optional updated summary"),
+      description: "Correct or update an existing memory by ID.",
+      inputSchema: {
+        id: z.string().min(1).describe("Memory ID"),
+        content: z.string().min(1).describe("Updated content"),
+        summary: z.string().optional().describe("Optional updated summary"),
+      },
     },
     async ({ id, content, summary }) => {
       const updated = await deps.memoryStore.update(id, content, summary);
@@ -165,16 +185,30 @@ export function createMemoryMcpServer(deps: MemoryMcpDeps): McpServer {
       }
 
       return {
-        content: [{ type: "text", text: JSON.stringify(updated, null, 2) }],
+        content: [
+          { type: "text", text: JSON.stringify(updated, null, 2) },
+          {
+            type: "text",
+            text: formatMcpChangeNotice({
+              server: "personal-agent-memory",
+              action: "updated",
+              targetId: updated.id,
+              project: updated.projectId,
+              summary: updated.summary,
+            }),
+          },
+        ],
       };
     },
   );
 
-  server.tool(
+  server.registerTool(
     "forget_memory",
-    "Delete a memory by ID from both SQLite and vector storage.",
     {
-      id: z.string().min(1).describe("Memory ID to forget"),
+      description: "Delete a memory by ID from both SQLite and vector storage.",
+      inputSchema: {
+        id: z.string().min(1).describe("Memory ID to forget"),
+      },
     },
     async ({ id }) => {
       const removed = await deps.memoryStore.forget(id);
@@ -186,23 +220,35 @@ export function createMemoryMcpServer(deps: MemoryMcpDeps): McpServer {
         decision: removed ? "allowed" : "error",
       });
 
-      return {
-        content: [
-          {
-            type: "text",
-            text: removed ? `Forgot memory ${id}.` : `Memory not found: ${id}`,
-          },
-        ],
-      };
+      const content: Array<{ type: "text"; text: string }> = [
+        {
+          type: "text",
+          text: removed ? `Forgot memory ${id}.` : `Memory not found: ${id}`,
+        },
+      ];
+      if (removed) {
+        content.push({
+          type: "text",
+          text: formatMcpChangeNotice({
+            server: "personal-agent-memory",
+            action: "forgotten",
+            targetId: id,
+          }),
+        });
+      }
+
+      return { content };
     },
   );
 
-  server.tool(
+  server.registerTool(
     "list_project_memories",
-    "List stored memories for a specific project.",
     {
-      project: z.string().min(1).describe("Project ID"),
-      maxSensitivity: z.enum(["normal", "private"]).optional().default("private"),
+      description: "List stored memories for a specific project.",
+      inputSchema: {
+        project: z.string().min(1).describe("Project ID"),
+        maxSensitivity: z.enum(["normal", "private"]).optional().default("private"),
+      },
     },
     async ({ project, maxSensitivity }) => {
       const memories = await deps.memoryStore.listByProject(
@@ -224,13 +270,15 @@ export function createMemoryMcpServer(deps: MemoryMcpDeps): McpServer {
     },
   );
 
-  server.tool(
+  server.registerTool(
     "search_conversation_history",
-    "Search past imported and recorded chat messages by keyword and optional project.",
     {
-      query: z.string().min(1).describe("Search keyword or phrase"),
-      projectId: z.string().optional().describe("Optional project ID"),
-      limit: z.number().int().min(1).max(50).optional().default(15),
+      description: "Search past imported and recorded chat messages by keyword and optional project.",
+      inputSchema: {
+        query: z.string().min(1).describe("Search keyword or phrase"),
+        projectId: z.string().optional().describe("Optional project ID"),
+        limit: z.number().int().min(1).max(50).optional().default(15),
+      },
     },
     async ({ query, projectId, limit }) => {
       const conditions = ["m.content LIKE ?"];
@@ -292,6 +340,7 @@ export function createMemoryMcpServer(deps: MemoryMcpDeps): McpServer {
               instruction?.trim() || "Show me the list of all stored memories.",
               project ? `Scope to project: ${project}` : "",
               "Available tools: search_memory (empty query lists all), list_project_memories, remember_fact, update_memory, forget_memory, search_conversation_history.",
+              "If you modify memory, include the highlighted MCP change notice at the end of your chat reply.",
             ]
               .filter(Boolean)
               .join("\n"),
@@ -345,6 +394,7 @@ export function createMemoryMcpServer(deps: MemoryMcpDeps): McpServer {
               "1. Inspect the project (using index_project / get_project_overview if available, or workspace files).",
               "2. Summarize key facts: tech stack, architecture, build/test commands, and conventions.",
               "3. Store each confirmed fact using remember_fact with the appropriate project ID (never store secrets).",
+              "4. Include the highlighted MCP change notice at the end of your chat reply.",
             ].join("\n"),
           },
         },

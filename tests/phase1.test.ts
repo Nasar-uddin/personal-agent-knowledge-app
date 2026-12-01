@@ -7,6 +7,7 @@ import { AuditLogger } from "../src/db/audit.js";
 import { openDatabase, type DbConnection } from "../src/db/connection.js";
 import { runMigrations } from "../src/db/migrator.js";
 import { createGatewayServer } from "../src/gateway/server.js";
+import { formatMcpChangeNotice } from "../src/mcp/changeNotice.js";
 import { AutoVectorStore, NullVectorStore } from "../src/memory/chromaStore.js";
 import { SqliteMemoryStore } from "../src/memory/sqliteMemoryStore.js";
 
@@ -183,5 +184,21 @@ describe("Phase 1: Foundation", () => {
     } finally {
       fs.rmSync(tmpChroma, { recursive: true, force: true });
     }
+  });
+
+  it("formats highlighted MCP change notices for chat visibility", () => {
+    const notice = formatMcpChangeNotice({
+      server: "personal-agent-memory",
+      action: "remembered",
+      targetId: "mem-123",
+      project: "graphini",
+      summary: "Added MCP change notice",
+    });
+
+    expect(notice).toContain("> [!NOTE]");
+    expect(notice).toContain("MCP Change (`personal-agent-memory`)");
+    expect(notice).toContain("remembered `mem-123`");
+    expect(notice).toContain("project `graphini`");
+    expect(notice).toContain("Added MCP change notice");
   });
 });
