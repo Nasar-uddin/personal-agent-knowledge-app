@@ -6,6 +6,7 @@ import type { DbConnection } from "../db/connection.js";
 import { ChatIngestor, parseChatExportFile } from "../memory/ingestors/chatIngestor.js";
 import { DocumentIngestor } from "../memory/ingestors/documentIngestor.js";
 import type { MemoryStore, Sensitivity, SourceType, VectorStore } from "../memory/types.js";
+import { ProjectIndexer } from "../projects/indexer.js";
 
 export interface GatewayDeps {
   config: AppConfig;
@@ -19,6 +20,7 @@ export function createGatewayServer(deps: GatewayDeps): FastifyInstance {
   const app = Fastify({ logger: false });
   const docIngestor = new DocumentIngestor(deps.db, deps.memoryStore);
   const chatIngestor = new ChatIngestor(deps.db, deps.memoryStore);
+  const projectIndexer = new ProjectIndexer(deps.db, deps.memoryStore);
 
   // Local bearer token authentication (skip /health)
   app.addHook("onRequest", async (request, reply) => {
@@ -266,6 +268,55 @@ export function createGatewayServer(deps: GatewayDeps): FastifyInstance {
       .all(...params, parsed.data.limit);
 
     return { results: rows };
+  });
+
+  app.post("/projects/index", async (request, reply) => {
+    const schema = z.object({ path: z.string().min(1) });
+    const parsed = schema.safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ error: parsed.error.flatten() });
+
+    const res = await projectIndexer.indexProject(parsed.data.path);
+    deps.audit.log({
+      actor: "gateway-http",
+      action: "project.index",
+      resource: res.rootPath,
+      decision: "allowed",
+    });
+    return res;
+  });
+
+  app.get("/projects/:project/overview", async (request, reply) => {
+    const { project } = request.params as { project: string };
+    const overview = projectIndexer.getProjectOverview(project);
+    if (!overview) return reply.code(404).send({ error: "Project not found" });
+    return overview;
+  });
+
+  app.get("/projects/search-code", async (request, reply) => {
+    const schema = z.object({
+      q: z.string().min(1),
+      project: z.string().optional(),
+      limit: z.coerce.number().int().min(1).max(30).default(10),
+    });
+    const parsed = schema.safeParse(request.query);
+    if (!parsed.success) return reply.code(400).send({ error: parsed.error.flatten() });
+
+    const results = await projectIndexer.searchCode(
+      parsed.data.q,
+      parsed.data.project,
+      parsed.data.limit,
+    );
+    return { results };
+  });
+
+  app.get("/projects/find-symbol", async (request, reply) => {
+    const schema = z.object({
+      symbol: z.string().min(1),
+      project: z.string().optional(),
+    });
+    const parsed = schema.safeParse(request.query);
+    if (!parsed.success) return reply.code(400).send({ error: parsed.error.flatten() });
+    return { matches: projectIndexer.findSymbol(parsed.data.symbol, parsed.data.project) };
   });
 
   app.get("/audit", async (request) => {

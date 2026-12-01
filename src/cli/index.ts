@@ -6,11 +6,13 @@ import { openDatabase } from "../db/connection.js";
 import { runMigrations } from "../db/migrator.js";
 import { createGatewayServer } from "../gateway/server.js";
 import { startMemoryMcpStdio } from "../mcp/memoryServer.js";
+import { startProjectMcpStdio } from "../mcp/projectServer.js";
 import { ChromaVectorStore } from "../memory/chromaStore.js";
 import { ChatIngestor, parseChatExportFile } from "../memory/ingestors/chatIngestor.js";
 import { DocumentIngestor } from "../memory/ingestors/documentIngestor.js";
 import { SqliteMemoryStore } from "../memory/sqliteMemoryStore.js";
 import type { Sensitivity } from "../memory/types.js";
+import { ProjectIndexer } from "../projects/indexer.js";
 
 function bootstrap() {
   const config = loadConfig();
@@ -69,6 +71,35 @@ program
       memoryStore: deps.memoryStore,
       audit: deps.audit,
     });
+  });
+
+program
+  .command("mcp-project")
+  .description("Start the Project Understanding MCP server over stdio")
+  .action(async () => {
+    const deps = bootstrap();
+    await startProjectMcpStdio({
+      db: deps.db,
+      memoryStore: deps.memoryStore,
+      audit: deps.audit,
+    });
+  });
+
+program
+  .command("index-project <projectPath>")
+  .description("Index a local project repository into SQLite and vector memory")
+  .action(async (projectPath: string) => {
+    const deps = bootstrap();
+    const indexer = new ProjectIndexer(deps.db, deps.memoryStore);
+    const result = await indexer.indexProject(projectPath);
+    deps.audit.log({
+      actor: "cli",
+      action: "project.index",
+      resource: result.rootPath,
+      decision: "allowed",
+    });
+    console.log(JSON.stringify(result, null, 2));
+    deps.db.close();
   });
 
 program
