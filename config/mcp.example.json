@@ -2,17 +2,17 @@
   "mcpServers": {
     "personal-agent-memory": {
       "command": "node",
-      "args": ["d:/ExperimentCode/packages/graphini/dist/cli/index.js", "mcp"],
+      "args": ["./dist/cli/index.js", "mcp"],
       "env": {
-        "AGENT_DB_PATH": "d:/ExperimentCode/packages/graphini/data/agent.db",
+        "AGENT_DB_PATH": "./data/agent.db",
         "CHROMA_URL": "http://127.0.0.1:8000"
       }
     },
     "personal-agent-project": {
       "command": "node",
-      "args": ["d:/ExperimentCode/packages/graphini/dist/cli/index.js", "mcp-project"],
+      "args": ["./dist/cli/index.js", "mcp-project"],
       "env": {
-        "AGENT_DB_PATH": "d:/ExperimentCode/packages/graphini/data/agent.db",
+        "AGENT_DB_PATH": "./data/agent.db",
         "CHROMA_URL": "http://127.0.0.1:8000"
       }
     }

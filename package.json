@@ -10,6 +10,7 @@
     "migrate": "tsx src/cli/index.ts migrate",
     "gateway": "tsx src/cli/index.ts gateway",
     "mcp": "tsx src/cli/index.ts mcp",
+    "mcp-config": "tsx src/cli/index.ts mcp-config",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },

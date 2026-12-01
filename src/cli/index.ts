@@ -1,5 +1,6 @@
 import { Command } from "commander";
 import { loadConfig } from "../config/index.js";
+import { formatMcpConfig, type McpConfigFormat } from "../config/mcpConfig.js";
 import { createLogger } from "../config/logger.js";
 import { AuditLogger } from "../db/audit.js";
 import { openDatabase } from "../db/connection.js";
@@ -83,6 +84,23 @@ program
       memoryStore: deps.memoryStore,
       audit: deps.audit,
     });
+  });
+
+program
+  .command("mcp-config")
+  .description("Print the MCP server configuration for this installation")
+  .option("-f, --format <format>", "Output format: json | toml", "json")
+  .option("-r, --relative", "Use relative paths instead of resolved absolute paths", false)
+  .option("--db <path>", "Custom AGENT_DB_PATH")
+  .option("--chroma-url <url>", "Custom CHROMA_URL")
+  .action((opts: { format: string; relative: boolean; db?: string; chromaUrl?: string }) => {
+    const output = formatMcpConfig({
+      format: opts.format as McpConfigFormat,
+      relative: opts.relative,
+      dbPath: opts.db,
+      chromaUrl: opts.chromaUrl,
+    });
+    console.log(output);
   });
 
 program

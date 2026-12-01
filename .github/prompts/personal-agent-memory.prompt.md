@@ -1,5 +1,5 @@
 ---
-mode: agent
+agent: agent
 description: Mention Graphini Personal Agent MCP with any custom instruction (list memories, generate project memory, remember, search, forget).
 ---
 Use the `personal-agent-memory` (and `personal-agent-project` if needed) MCP tools to fulfill the user's request:

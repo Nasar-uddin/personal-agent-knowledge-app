@@ -2,6 +2,16 @@
 
 A local-first Personal AI Agent built with TypeScript, Node.js, SQLite (`node:sqlite`), Chroma, Fastify, and the Model Context Protocol (MCP).
 
+### Quick MCP Config
+
+Run the CLI from the repository root (after `npm.cmd run build`) to print a ready-to-paste MCP configuration for your machine:
+
+```powershell
+node dist/cli/index.js mcp-config
+```
+
+Use `--format toml` for Codex (`~/.codex/config.toml`) or `--relative` for relative paths.
+
 ---
 
 ## Features (Currently Implemented)
@@ -62,24 +72,40 @@ Open `http://127.0.0.1:3456/` in your browser, paste the printed Bearer Token in
 
 ### 3. Connect MCP Tools to VS Code or Claude Desktop
 
-Copy the configuration from [config/mcp.example.json](file:///d:/ExperimentCode/packages/graphini/config/mcp.example.json) into your `.vscode/mcp.json` or `claude_desktop_config.json`:
+Generate a ready-to-paste MCP configuration with resolved paths for your current machine directly from the CLI:
+
+```powershell
+# Print JSON config with resolved absolute paths (recommended for global MCP clients)
+node dist/cli/index.js mcp-config
+
+# Or via npm script (use --silent to omit npm banner)
+npm.cmd run --silent mcp-config
+
+# Print TOML config (for Codex ~/.codex/config.toml)
+node dist/cli/index.js mcp-config --format toml
+
+# Print config with relative paths
+node dist/cli/index.js mcp-config --relative
+```
+
+Or copy the relative-path template from [config/mcp.example.json](file:///d:/Code/MCP/graphini/config/mcp.example.json) into your `.vscode/mcp.json` or `claude_desktop_config.json`:
 
 ```json
 {
   "mcpServers": {
     "personal-agent-memory": {
       "command": "node",
-      "args": ["d:/ExperimentCode/packages/graphini/dist/cli/index.js", "mcp"],
+      "args": ["./dist/cli/index.js", "mcp"],
       "env": {
-        "AGENT_DB_PATH": "d:/ExperimentCode/packages/graphini/data/agent.db",
+        "AGENT_DB_PATH": "./data/agent.db",
         "CHROMA_URL": "http://127.0.0.1:8000"
       }
     },
     "personal-agent-project": {
       "command": "node",
-      "args": ["d:/ExperimentCode/packages/graphini/dist/cli/index.js", "mcp-project"],
+      "args": ["./dist/cli/index.js", "mcp-project"],
       "env": {
-        "AGENT_DB_PATH": "d:/ExperimentCode/packages/graphini/data/agent.db",
+        "AGENT_DB_PATH": "./data/agent.db",
         "CHROMA_URL": "http://127.0.0.1:8000"
       }
     }
