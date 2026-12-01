@@ -50,9 +50,16 @@ export function createGatewayServer(deps: GatewayDeps): FastifyInstance {
 
   app.get("/health", async () => {
     const chromaAvailable = await deps.vectorStore.isAvailable();
+    const vectorMode =
+      "getMode" in deps.vectorStore && typeof deps.vectorStore.getMode === "function"
+        ? await (deps.vectorStore as { getMode: () => Promise<string> }).getMode()
+        : chromaAvailable
+          ? "chroma-http"
+          : "sqlite-only";
     return {
       status: "ok",
       chromaAvailable,
+      vectorMode,
       host: deps.config.gatewayHost,
       port: deps.config.gatewayPort,
     };

@@ -500,8 +500,16 @@ export function renderDashboardHtml(): string {
         const data = await res.json();
         hb.textContent = "Gateway: OK (" + data.host + ":" + data.port + ")";
         hb.className = "badge ok";
-        cb.textContent = "Chroma: " + (data.chromaAvailable ? "Connected" : "Fallback (SQLite)");
-        cb.className = "badge " + (data.chromaAvailable ? "ok" : "");
+        if (data.vectorMode === "chroma-http") {
+          cb.textContent = "Vector: Chroma HTTP";
+          cb.className = "badge ok";
+        } else if (data.vectorMode === "embedded") {
+          cb.textContent = "Vector: Embedded (Active)";
+          cb.className = "badge ok";
+        } else {
+          cb.textContent = "Vector: " + (data.chromaAvailable ? "Connected" : "SQLite Fallback");
+          cb.className = "badge " + (data.chromaAvailable ? "ok" : "");
+        }
       } catch (err) {
         hb.textContent = "Gateway: Error";
         hb.className = "badge err";

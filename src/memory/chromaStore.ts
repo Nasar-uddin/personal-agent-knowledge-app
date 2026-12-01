@@ -1,4 +1,5 @@
 import { ChromaClient, type Collection } from "chromadb";
+import { EmbeddedVectorStore } from "./embeddedVectorStore.js";
 import type {
   ChromaCollectionName,
   MemoryChunk,
@@ -141,5 +142,54 @@ export class NullVectorStore implements VectorStore {
   async deleteByMemoryId(): Promise<void> {}
   async query(): Promise<[]> {
     return [];
+  }
+}
+
+/**
+ * Uses external Chroma server if reachable, otherwise runs EmbeddedVectorStore
+ * automatically in-process with zero separate installation.
+ */
+export class AutoVectorStore implements VectorStore {
+  private readonly chroma: ChromaVectorStore;
+  private readonly embedded: EmbeddedVectorStore;
+
+  constructor(chromaUrl: string, chromaEnabled = true, chromaDir?: string) {
+    this.chroma = new ChromaVectorStore(chromaUrl, chromaEnabled);
+    this.embedded = new EmbeddedVectorStore(chromaDir);
+  }
+
+  async getMode(): Promise<"chroma-http" | "embedded"> {
+    return (await this.chroma.isAvailable()) ? "chroma-http" : "embedded";
+  }
+
+  async isAvailable(): Promise<boolean> {
+    return true;
+  }
+
+  async upsertChunks(collection: ChromaCollectionName, chunks: MemoryChunk[]): Promise<void> {
+    if (await this.chroma.isAvailable()) {
+      await this.chroma.upsertChunks(collection, chunks);
+    } else {
+      await this.embedded.upsertChunks(collection, chunks);
+    }
+  }
+
+  async deleteByMemoryId(collection: ChromaCollectionName, memoryId: string): Promise<void> {
+    if (await this.chroma.isAvailable()) {
+      await this.chroma.deleteByMemoryId(collection, memoryId);
+    }
+    await this.embedded.deleteByMemoryId(collection, memoryId);
+  }
+
+  async query(
+    collection: ChromaCollectionName | undefined,
+    queryText: string,
+    filters: MemorySearchFilters,
+    limit: number,
+  ) {
+    if (await this.chroma.isAvailable()) {
+      return this.chroma.query(collection, queryText, filters, limit);
+    }
+    return this.embedded.query(collection, queryText, filters, limit);
   }
 }

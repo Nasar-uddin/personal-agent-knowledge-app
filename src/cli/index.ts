@@ -7,7 +7,7 @@ import { runMigrations } from "../db/migrator.js";
 import { createGatewayServer } from "../gateway/server.js";
 import { startMemoryMcpStdio } from "../mcp/memoryServer.js";
 import { startProjectMcpStdio } from "../mcp/projectServer.js";
-import { ChromaVectorStore } from "../memory/chromaStore.js";
+import { AutoVectorStore } from "../memory/chromaStore.js";
 import { ChatIngestor, parseChatExportFile } from "../memory/ingestors/chatIngestor.js";
 import { DocumentIngestor } from "../memory/ingestors/documentIngestor.js";
 import { SqliteMemoryStore } from "../memory/sqliteMemoryStore.js";
@@ -18,7 +18,7 @@ function bootstrap() {
   const config = loadConfig();
   const db = openDatabase(config.dbPath);
   runMigrations(db);
-  const vectorStore = new ChromaVectorStore(config.chromaUrl, config.chromaEnabled);
+  const vectorStore = new AutoVectorStore(config.chromaUrl, config.chromaEnabled);
   const memoryStore = new SqliteMemoryStore(db, vectorStore);
   const audit = new AuditLogger(db);
   return { config, db, vectorStore, memoryStore, audit };

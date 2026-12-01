@@ -1,10 +1,13 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { loadConfig } from "../src/config/index.js";
 import { AuditLogger } from "../src/db/audit.js";
 import { openDatabase, type DbConnection } from "../src/db/connection.js";
 import { runMigrations } from "../src/db/migrator.js";
 import { createGatewayServer } from "../src/gateway/server.js";
-import { NullVectorStore } from "../src/memory/chromaStore.js";
+import { AutoVectorStore, NullVectorStore } from "../src/memory/chromaStore.js";
 import { SqliteMemoryStore } from "../src/memory/sqliteMemoryStore.js";
 
 describe("Phase 1: Foundation", () => {
@@ -158,5 +161,27 @@ describe("Phase 1: Foundation", () => {
     expect(del.statusCode).toBe(200);
 
     await app.close();
+  });
+
+  it("runs EmbeddedVectorStore automatically via AutoVectorStore without external Chroma", async () => {
+    const tmpChroma = fs.mkdtempSync(path.join(os.tmpdir(), "graphini-vec-"));
+    try {
+      const autoVec = new AutoVectorStore("http://127.0.0.1:59999", true, tmpChroma);
+      expect(await autoVec.getMode()).toBe("embedded");
+
+      const store = new SqliteMemoryStore(db, autoVec);
+      const mem = await store.remember({
+        content: "PostgreSQL pgvector can be swapped in via MemoryStore.",
+        projectId: "graphini",
+      });
+      expect(mem.embeddingStatus).toBe("completed");
+
+      const hits = await store.search("pgvector database", { projectId: "graphini" });
+      expect(hits).toHaveLength(1);
+      expect(hits[0].memory.id).toBe(mem.id);
+      expect(fs.existsSync(path.join(tmpChroma, "embedded-vectors.json"))).toBe(true);
+    } finally {
+      fs.rmSync(tmpChroma, { recursive: true, force: true });
+    }
   });
 });

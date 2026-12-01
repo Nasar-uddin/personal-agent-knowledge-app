@@ -7,7 +7,7 @@ A local-first Personal AI Agent built with TypeScript, Node.js, SQLite (`node:sq
 ## Features (Currently Implemented)
 
 - **SQLite Authoritative Store & Migrations:** Structured storage for memories, sources, conversations, messages, audit events, and future project/task tables.
-- **Chroma Vector Store + Lexical Fallback:** Semantic retrieval via Chroma collections (`personal_notes`, `chat_knowledge`, `projects`, `code`, `documentation`, `temporary_context`) with automatic SQLite lexical fallback when Chroma is offline.
+- **Embedded Vector Store + External Chroma Support:** Runs an in-process persistent vector store (`./chroma/embedded-vectors.json`) automatically with zero extra installation, and seamlessly uses an external Chroma server if one is running at `CHROMA_URL`.
 - **Memory MCP Server:** Exposes `search_memory`, `remember_fact`, `update_memory`, `forget_memory`, `list_project_memories`, and `search_conversation_history` over `stdio`.
 - **Project Understanding MCP Server:** Indexes local repositories with Git awareness, extracts TypeScript/JS symbols & imports, ignores secrets, runs allowlisted tests, and manages patch proposals in isolated Git worktrees (`index_project`, `search_code`, `get_project_overview`, `find_symbol`, `get_file_dependencies`, `git_status`, `git_diff`, `run_tests`, `propose_patch`, `apply_patch`).
 - **Fastify Personal Gateway:** Local-only (`127.0.0.1`) HTTP API with bearer-token authentication and redacted audit logging.
@@ -40,15 +40,15 @@ npm.cmd run migrate
 
 ## How to Run
 
-### 1. Start Chroma (Optional)
+### 1. Vector Store (Automatic — No Extra Install Needed)
 
-If you have Chroma installed locally:
+When you start the gateway or MCP server, `AutoVectorStore` automatically runs the built-in **Embedded Vector Store** in-process and persists vectors to `./chroma/embedded-vectors.json`.
+
+*(Optional)* If you prefer an external Python Chroma server, start it on port `8000` and the app will detect and use it automatically:
 
 ```powershell
 chroma run --path ./chroma --port 8000
 ```
-
-> If Chroma is not running, the agent automatically falls back to SQLite chunk search without crashing.
 
 ### 2. Start the Personal Gateway & Web Interface
 
