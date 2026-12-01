@@ -9,6 +9,7 @@ A local-first Personal AI Agent built with TypeScript, Node.js, SQLite (`node:sq
 - **SQLite Authoritative Store & Migrations:** Structured storage for memories, sources, conversations, messages, audit events, and future project/task tables.
 - **Chroma Vector Store + Lexical Fallback:** Semantic retrieval via Chroma collections (`personal_notes`, `chat_knowledge`, `projects`, `code`, `documentation`, `temporary_context`) with automatic SQLite lexical fallback when Chroma is offline.
 - **Memory MCP Server:** Exposes `search_memory`, `remember_fact`, `update_memory`, `forget_memory`, `list_project_memories`, and `search_conversation_history` over `stdio`.
+- **Project Understanding MCP Server:** Indexes local repositories with Git awareness, extracts TypeScript/JS symbols & imports, ignores secrets, runs allowlisted tests, and manages patch proposals in isolated Git worktrees (`index_project`, `search_code`, `get_project_overview`, `find_symbol`, `get_file_dependencies`, `git_status`, `git_diff`, `run_tests`, `propose_patch`, `apply_patch`).
 - **Fastify Personal Gateway:** Local-only (`127.0.0.1`) HTTP API with bearer-token authentication and redacted audit logging.
 - **Document & Chat Ingestion:** Ingest `.txt`, `.md`, `.pdf` files, web URLs, and JSON/Markdown chat exports with SHA-256 deduplication, semantic chunking, durable fact extraction, and secret/sensitivity gating.
 
@@ -71,6 +72,14 @@ Copy the configuration from [config/mcp.example.json](file:///d:/ExperimentCode/
         "AGENT_DB_PATH": "d:/ExperimentCode/packages/graphini/data/agent.db",
         "CHROMA_URL": "http://127.0.0.1:8000"
       }
+    },
+    "personal-agent-project": {
+      "command": "node",
+      "args": ["d:/ExperimentCode/packages/graphini/dist/cli/index.js", "mcp-project"],
+      "env": {
+        "AGENT_DB_PATH": "d:/ExperimentCode/packages/graphini/data/agent.db",
+        "CHROMA_URL": "http://127.0.0.1:8000"
+      }
     }
   }
 }
@@ -97,6 +106,9 @@ node dist/cli/index.js ingest-url https://modelcontextprotocol.io/docs --project
 
 # Import a JSON or Markdown chat export
 node dist/cli/index.js import-chat ./exports/chat.json --project graphini --title "Architecture Notes"
+
+# Index a local project repository
+node dist/cli/index.js index-project .
 ```
 
 ### MCP Tools (in VS Code Chat / Claude)
@@ -126,6 +138,10 @@ All endpoints except `/health` require `Authorization: Bearer <token>`.
 | `POST` | `/ingest/url` | Fetch and ingest a web URL |
 | `POST` | `/ingest/chat` | Import chat messages or export file |
 | `GET` | `/conversations/search?q=...` | Search conversation history |
+| `POST` | `/projects/index` | Index a local project repository |
+| `GET` | `/projects/:project/overview` | Get project overview & files |
+| `GET` | `/projects/search-code?q=...` | Search indexed project code |
+| `GET` | `/projects/find-symbol?symbol=...` | Find symbols across indexed projects |
 | `GET` | `/audit` | View recent redacted audit events |
 
 ---

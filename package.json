@@ -5,7 +5,7 @@
   "type": "module",
   "main": "dist/cli/index.js",
   "scripts": {
-    "build": "tsc && node -e \"const fs=require('fs');fs.mkdirSync('dist/db/migrations',{recursive:true});fs.copyFileSync('src/db/migrations/001_initial.sql','dist/db/migrations/001_initial.sql')\"",
+    "build": "tsc && node -e \"const fs=require('fs'),p=require('path');fs.mkdirSync('dist/db/migrations',{recursive:true});for(const f of fs.readdirSync('src/db/migrations'))if(f.endsWith('.sql'))fs.copyFileSync(p.join('src/db/migrations',f),p.join('dist/db/migrations',f))\"",
     "dev": "tsx src/cli/index.ts",
     "migrate": "tsx src/cli/index.ts migrate",
     "gateway": "tsx src/cli/index.ts gateway",

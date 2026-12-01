@@ -5,6 +5,7 @@ import type { AuditLogger } from "../db/audit.js";
 import type { DbConnection } from "../db/connection.js";
 import type { MemoryStore } from "../memory/types.js";
 import { ProjectIndexer } from "../projects/indexer.js";
+import { applyPatchProposal, proposePatch, runProjectTests } from "../projects/patcher.js";
 
 export interface ProjectMcpDeps {
   db: DbConnection;
@@ -199,6 +200,93 @@ export function registerProjectTools(
       });
       return {
         content: [{ type: "text", text: diff || "(no diff)" }],
+      };
+    },
+  );
+
+  server.tool(
+    "run_tests",
+    "Run an allowlisted test/typecheck/lint/build script in a project directory.",
+    {
+      project: z.string().min(1).describe("Project ID, name, or root path"),
+      script: z
+        .enum(["test", "typecheck", "lint", "build", "check"])
+        .optional()
+        .default("test")
+        .describe("Allowlisted script name"),
+    },
+    async ({ project, script }) => {
+      const resolved = indexer.resolveProject(project);
+      const rootPath = resolved?.root_path ?? project;
+      const result = await runProjectTests(rootPath, script);
+
+      deps.audit.log({
+        actor: "mcp-client",
+        action: "project.run_tests",
+        toolName: "run_tests",
+        resource: rootPath,
+        decision: result.exitCode === 0 ? "allowed" : "error",
+        details: { script, exitCode: result.exitCode },
+      });
+
+      return {
+        content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
+      };
+    },
+  );
+
+  server.tool(
+    "propose_patch",
+    "Store a proposed unified diff patch and plan for human review instead of silently committing.",
+    {
+      project: z.string().min(1).describe("Project ID, name, or root path"),
+      plan: z.string().min(1).describe("Explanation of the proposed change"),
+      patch: z.string().min(1).describe("Unified diff patch content"),
+    },
+    async ({ project, plan, patch }) => {
+      const resolved = indexer.resolveProject(project);
+      if (!resolved) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: `Project must be indexed first: ${project}` }],
+        };
+      }
+      const proposal = proposePatch(deps.db, resolved.id, plan, patch);
+      deps.audit.log({
+        actor: "mcp-client",
+        action: "project.propose_patch",
+        toolName: "propose_patch",
+        resource: proposal.id,
+        decision: "pending",
+      });
+      return {
+        content: [{ type: "text", text: JSON.stringify(proposal, null, 2) }],
+      };
+    },
+  );
+
+  server.tool(
+    "apply_patch",
+    "Apply a reviewed patch proposal (defaults to isolated Git worktree).",
+    {
+      project: z.string().min(1).describe("Project ID, name, or root path"),
+      patchId: z.string().min(1).describe("Patch proposal ID"),
+      useWorktree: z.boolean().optional().default(true),
+    },
+    async ({ project, patchId, useWorktree }) => {
+      const resolved = indexer.resolveProject(project);
+      const rootPath = resolved?.root_path ?? project;
+      const applied = await applyPatchProposal(deps.db, rootPath, patchId, { useWorktree });
+      deps.audit.log({
+        actor: "mcp-client",
+        action: "project.apply_patch",
+        toolName: "apply_patch",
+        resource: patchId,
+        decision: "allowed",
+        details: { worktreePath: applied.worktreePath },
+      });
+      return {
+        content: [{ type: "text", text: JSON.stringify(applied, null, 2) }],
       };
     },
   );
