@@ -116,4 +116,5 @@ export interface MemoryStore {
   update(id: string, content: string, summary?: string): Promise<Memory | null>;
   forget(id: string): Promise<boolean>;
   listByProject(projectId: string, maxSensitivity?: Sensitivity): Promise<Memory[]>;
+  listProjectIds(maxSensitivity?: Sensitivity): Array<{ projectId: string; count: number }>;
 }

@@ -228,11 +228,60 @@ export class SqliteMemoryStore implements MemoryStore {
     const limit = filters.limit ?? 10;
     const allowed = allowedSensitivities(filters.maxSensitivity ?? "private");
     const now = new Date().toISOString();
+    const trimmedQuery = query.trim();
+
+    if (!trimmedQuery) {
+      const placeholders = allowed.map(() => "?").join(", ");
+      const conditions = [
+        "m.deleted_at IS NULL",
+        "(m.expires_at IS NULL OR m.expires_at > ?)",
+        `m.sensitivity IN (${placeholders})`,
+      ];
+      const params: unknown[] = [now, ...allowed];
+
+      if (filters.projectId) {
+        conditions.push("m.project_id = ?");
+        params.push(filters.projectId);
+      }
+      if (filters.sourceType) {
+        conditions.push("m.source_type = ?");
+        params.push(filters.sourceType);
+      }
+      if (filters.collectionName) {
+        conditions.push("m.collection_name = ?");
+        params.push(filters.collectionName);
+      }
+
+      const rows = this.db
+        .prepare(
+          `SELECT m.*, s.title AS source_title, s.uri AS source_uri
+           FROM memories m
+           LEFT JOIN sources s ON s.id = m.source_id
+           WHERE ${conditions.join(" AND ")}
+           ORDER BY m.updated_at DESC
+           LIMIT ?`,
+        )
+        .all(...params, limit) as Array<
+        MemoryRow & { source_title: string | null; source_uri: string | null }
+      >;
+
+      return rows.map((row) => ({
+        memory: rowToMemory(row),
+        matchedChunk: row.content,
+        score: 1,
+        citation: {
+          sourceId: row.source_id,
+          sourceType: row.source_type,
+          title: row.source_title ?? undefined,
+          uri: row.source_uri ?? undefined,
+        },
+      }));
+    }
 
     // 1. Try vector search if available
     const vectorHits = await this.vectorStore.query(
       filters.collectionName,
-      query,
+      trimmedQuery,
       filters,
       limit * 2,
     );
@@ -440,5 +489,24 @@ export class SqliteMemoryStore implements MemoryStore {
       )
       .all(projectId, ...allowed) as MemoryRow[];
     return rows.map(rowToMemory);
+  }
+
+  listProjectIds(maxSensitivity: Sensitivity = "private"): Array<{ projectId: string; count: number }> {
+    const allowed = allowedSensitivities(maxSensitivity);
+    const placeholders = allowed.map(() => "?").join(", ");
+    const now = new Date().toISOString();
+    return this.db
+      .prepare(
+        `SELECT project_id AS projectId, COUNT(*) AS count
+         FROM memories
+         WHERE deleted_at IS NULL
+           AND (expires_at IS NULL OR expires_at > ?)
+           AND sensitivity IN (${placeholders})
+           AND project_id IS NOT NULL
+           AND project_id != ''
+         GROUP BY project_id
+         ORDER BY count DESC, project_id ASC`,
+      )
+      .all(now, ...allowed) as Array<{ projectId: string; count: number }>;
   }
 }

@@ -134,6 +134,22 @@ describe("Phase 1: Foundation", () => {
     expect(search.statusCode).toBe(200);
     expect(search.json().results).toHaveLength(1);
 
+    const listAll = await app.inject({
+      method: "GET",
+      url: "/memories/search",
+      headers: { authorization: `Bearer ${config.bearerToken}` },
+    });
+    expect(listAll.statusCode).toBe(200);
+    expect(listAll.json().results).toHaveLength(1);
+
+    const projectsRes = await app.inject({
+      method: "GET",
+      url: "/memories/projects",
+      headers: { authorization: `Bearer ${config.bearerToken}` },
+    });
+    expect(projectsRes.statusCode).toBe(200);
+    expect(projectsRes.json().projects).toEqual([{ projectId: "graphini", count: 1 }]);
+
     const del = await app.inject({
       method: "DELETE",
       url: `/memories/${createdBody.id}`,

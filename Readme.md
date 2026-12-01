@@ -132,7 +132,8 @@ All endpoints except `/health` require `Authorization: Bearer <token>`.
 | :--- | :--- | :--- |
 | `GET` | `/health` | Gateway and Chroma status |
 | `POST` | `/memories` | Store a new memory |
-| `GET` | `/memories/search?q=...` | Search memories (`projectId`, `sourceType`, `maxSensitivity`, `limit`) |
+| `GET` | `/memories/search` | List all or search memories (`q` optional, `projectId`, `sourceType`, `maxSensitivity`, `limit`) |
+| `GET` | `/memories/projects` | List all distinct project IDs with memory counts |
 | `PATCH` | `/memories/:id` | Update a memory |
 | `DELETE` | `/memories/:id` | Forget a memory |
 | `GET` | `/memories/project/:projectId` | List memories for a project |

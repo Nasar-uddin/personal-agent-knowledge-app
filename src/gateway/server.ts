@@ -89,11 +89,11 @@ export function createGatewayServer(deps: GatewayDeps): FastifyInstance {
 
   app.get("/memories/search", async (request, reply) => {
     const schema = z.object({
-      q: z.string().min(1),
+      q: z.string().optional().default(""),
       projectId: z.string().optional(),
       sourceType: z.enum(["chat", "note", "document", "code", "web"]).optional(),
       maxSensitivity: z.enum(["normal", "private", "secret"]).default("private"),
-      limit: z.coerce.number().int().min(1).max(50).default(10),
+      limit: z.coerce.number().int().min(1).max(100).default(50),
     });
     const parsed = schema.safeParse(request.query);
     if (!parsed.success) {
@@ -151,6 +151,12 @@ export function createGatewayServer(deps: GatewayDeps): FastifyInstance {
       decision: "allowed",
     });
     return { deleted: true, id };
+  });
+
+  app.get("/memories/projects", async (request) => {
+    const maxSensitivity = ((request.query as { maxSensitivity?: Sensitivity }).maxSensitivity ??
+      "private") as Sensitivity;
+    return { projects: deps.memoryStore.listProjectIds(maxSensitivity) };
   });
 
   app.get("/memories/project/:projectId", async (request) => {

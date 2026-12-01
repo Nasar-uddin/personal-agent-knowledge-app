@@ -69,7 +69,7 @@ export function renderDashboardHtml(): string {
       font-size: 0.9rem;
       font-family: inherit;
     }
-    textarea { width: 100%; min-height: 84px; resize: vertical; }
+    textarea { width: 100%; min-height: 96px; resize: vertical; }
     button {
       background: var(--accent);
       color: #082f49;
@@ -131,8 +131,16 @@ export function renderDashboardHtml(): string {
       padding: 16px;
       margin-bottom: 16px;
     }
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
     .card h3 {
-      margin: 0 0 12px;
+      margin: 0;
       font-size: 1rem;
       color: var(--accent);
     }
@@ -144,6 +152,28 @@ export function renderDashboardHtml(): string {
     }
     .row > * { flex: 1; min-width: 140px; }
     .row > button { flex: 0 0 auto; }
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+      align-items: center;
+    }
+    .chip {
+      background: var(--panel-2);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px 12px;
+      font-size: 0.8rem;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .chip.active {
+      background: rgba(56,189,248,0.15);
+      color: var(--accent);
+      border-color: var(--accent);
+    }
     .result-item {
       background: var(--panel-2);
       border: 1px solid var(--border);
@@ -184,6 +214,26 @@ export function renderDashboardHtml(): string {
     }
     th { color: var(--muted); font-weight: 600; }
     .status-msg { font-size: 0.85rem; color: var(--muted); margin-top: 8px; }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.75);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      width: 100%;
+      max-width: 540px;
+      padding: 20px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+    }
   </style>
 </head>
 <body>
@@ -209,52 +259,39 @@ export function renderDashboardHtml(): string {
   </nav>
 
   <main>
-    <!-- MEMORIES TAB -->
+    <!-- MEMORIES TAB (Home: Memory List & Browse by Project ID) -->
     <section id="tab-memories" class="tab active">
-      <div class="grid">
-        <div class="card">
-          <h3>Remember Fact (POST /memories)</h3>
-          <textarea id="memContent" placeholder="Enter fact or note to remember..."></textarea>
-          <div class="row" style="margin-top: 10px;">
-            <input id="memProject" placeholder="Project ID (optional)" />
-            <select id="memSensitivity">
-              <option value="normal">normal</option>
-              <option value="private">private</option>
-            </select>
-            <select id="memSourceType">
-              <option value="note">note</option>
-              <option value="document">document</option>
-              <option value="chat">chat</option>
-            </select>
+      <div class="card">
+        <div class="card-header">
+          <h3>Memory List</h3>
+          <div style="display:flex; gap:8px;">
+            <button type="button" class="secondary" onclick="refreshMemoriesAndProjects()">Refresh</button>
+            <button type="button" onclick="openSaveMemoryModal()">+ Save Memory</button>
           </div>
-          <button type="button" onclick="createMemory()">Save Memory</button>
-          <div id="memCreateStatus" class="status-msg"></div>
         </div>
 
-        <div class="card">
-          <h3>Search Memories (GET /memories/search)</h3>
-          <div class="row">
-            <input id="searchQuery" placeholder="Search query..." />
-            <input id="searchProject" placeholder="Project ID (optional)" />
-          </div>
-          <div class="row">
-            <select id="searchSourceType">
-              <option value="">Any sourceType</option>
-              <option value="note">note</option>
-              <option value="document">document</option>
-              <option value="chat">chat</option>
-              <option value="code">code</option>
-              <option value="web">web</option>
-            </select>
-            <select id="searchSensitivity">
-              <option value="private">up to private</option>
-              <option value="normal">normal only</option>
-            </select>
-            <button type="button" onclick="searchMemories()">Search</button>
-            <button type="button" class="secondary" onclick="listProjectMemories()">List Project</button>
-          </div>
-          <div id="memSearchResults"></div>
+        <div class="row">
+          <input id="searchQuery" placeholder="Optional search query (leave empty to list all)..." onkeydown="if(event.key==='Enter')searchMemories()" />
+          <input id="searchProject" placeholder="Project ID (optional)" onkeydown="if(event.key==='Enter')searchMemories()" />
         </div>
+        <div class="row">
+          <select id="searchSourceType" onchange="searchMemories()">
+            <option value="">Any sourceType</option>
+            <option value="note">note</option>
+            <option value="document">document</option>
+            <option value="chat">chat</option>
+            <option value="code">code</option>
+            <option value="web">web</option>
+          </select>
+          <select id="searchSensitivity" onchange="searchMemories()">
+            <option value="private">up to private</option>
+            <option value="normal">normal only</option>
+          </select>
+          <button type="button" onclick="searchMemories()">Search / List</button>
+        </div>
+
+        <div id="projectChips" class="chips"></div>
+        <div id="memSearchResults"></div>
       </div>
     </section>
 
@@ -263,7 +300,7 @@ export function renderDashboardHtml(): string {
       <div class="grid">
         <div class="card">
           <h3>Ingest Local File (POST /ingest/file)</h3>
-          <div class="row">
+          <div class="row" style="margin-top:10px;">
             <input id="ingestFilePath" placeholder="Path to .txt, .md, or .pdf" />
             <input id="ingestFileProject" placeholder="Project ID (optional)" />
           </div>
@@ -273,7 +310,7 @@ export function renderDashboardHtml(): string {
 
         <div class="card">
           <h3>Ingest Web URL (POST /ingest/url)</h3>
-          <div class="row">
+          <div class="row" style="margin-top:10px;">
             <input id="ingestUrlInput" placeholder="https://..." />
             <input id="ingestUrlProject" placeholder="Project ID (optional)" />
           </div>
@@ -285,7 +322,7 @@ export function renderDashboardHtml(): string {
       <div class="grid">
         <div class="card">
           <h3>Import Chat (POST /ingest/chat)</h3>
-          <div class="row">
+          <div class="row" style="margin-top:10px;">
             <input id="chatTitle" placeholder="Conversation title (optional)" />
             <input id="chatProject" placeholder="Project ID (optional)" />
           </div>
@@ -297,7 +334,7 @@ export function renderDashboardHtml(): string {
 
         <div class="card">
           <h3>Search Conversations (GET /conversations/search)</h3>
-          <div class="row">
+          <div class="row" style="margin-top:10px;">
             <input id="convQuery" placeholder="Keyword..." />
             <input id="convProject" placeholder="Project ID (optional)" />
             <button type="button" onclick="searchConversations()">Search</button>
@@ -312,7 +349,7 @@ export function renderDashboardHtml(): string {
       <div class="grid">
         <div class="card">
           <h3>Index Project (POST /projects/index)</h3>
-          <div class="row">
+          <div class="row" style="margin-top:10px;">
             <input id="projIndexPath" placeholder="d:/ExperimentCode/packages/graphini" />
             <button type="button" onclick="indexProject()">Index</button>
           </div>
@@ -321,7 +358,7 @@ export function renderDashboardHtml(): string {
 
         <div class="card">
           <h3>Project Overview (GET /projects/:project/overview)</h3>
-          <div class="row">
+          <div class="row" style="margin-top:10px;">
             <input id="projOverviewId" placeholder="Project ID, name, or root path" />
             <button type="button" onclick="getProjectOverview()">Load Overview</button>
           </div>
@@ -332,7 +369,7 @@ export function renderDashboardHtml(): string {
       <div class="grid">
         <div class="card">
           <h3>Search Code (GET /projects/search-code)</h3>
-          <div class="row">
+          <div class="row" style="margin-top:10px;">
             <input id="codeSearchQ" placeholder="Code query..." />
             <input id="codeSearchProj" placeholder="Project (optional)" />
             <button type="button" onclick="searchCode()">Search</button>
@@ -342,7 +379,7 @@ export function renderDashboardHtml(): string {
 
         <div class="card">
           <h3>Find Symbol (GET /projects/find-symbol)</h3>
-          <div class="row">
+          <div class="row" style="margin-top:10px;">
             <input id="symbolQuery" placeholder="Symbol name..." />
             <input id="symbolProj" placeholder="Project (optional)" />
             <button type="button" onclick="findSymbol()">Find</button>
@@ -355,14 +392,42 @@ export function renderDashboardHtml(): string {
     <!-- AUDIT LOG TAB -->
     <section id="tab-audit" class="tab">
       <div class="card">
-        <div class="row" style="align-items:center; justify-content:space-between;">
-          <h3 style="margin:0;">Recent Audit Events (GET /audit)</h3>
+        <div class="card-header">
+          <h3>Recent Audit Events (GET /audit)</h3>
           <button type="button" onclick="loadAudit()">Refresh</button>
         </div>
-        <div id="auditTableWrap" style="margin-top:12px; overflow-x:auto;"></div>
+        <div id="auditTableWrap" style="overflow-x:auto;"></div>
       </div>
     </section>
   </main>
+
+  <!-- SAVE MEMORY MODAL WINDOW -->
+  <div id="saveMemoryModal" class="modal-backdrop" onclick="if(event.target===this)closeSaveMemoryModal()">
+    <div class="modal">
+      <div class="card-header">
+        <h3>Save Memory (POST /memories)</h3>
+        <button type="button" class="secondary" onclick="closeSaveMemoryModal()">Close</button>
+      </div>
+      <textarea id="memContent" placeholder="Enter fact or note to remember..."></textarea>
+      <div class="row" style="margin-top: 10px;">
+        <input id="memProject" placeholder="Project ID (optional)" />
+        <select id="memSensitivity">
+          <option value="normal">normal</option>
+          <option value="private">private</option>
+        </select>
+        <select id="memSourceType">
+          <option value="note">note</option>
+          <option value="document">document</option>
+          <option value="chat">chat</option>
+        </select>
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:8px;">
+        <button type="button" class="secondary" onclick="closeSaveMemoryModal()">Cancel</button>
+        <button type="button" onclick="createMemory()">Save Memory</button>
+      </div>
+      <div id="memCreateStatus" class="status-msg"></div>
+    </div>
+  </div>
 
   <script>
     const TOKEN_KEY = "graphini_gateway_token";
@@ -372,11 +437,26 @@ export function renderDashboardHtml(): string {
     function saveToken() {
       localStorage.setItem(TOKEN_KEY, tokenInput.value.trim());
       checkHealth();
+      refreshMemoriesAndProjects();
     }
 
     function clearToken() {
       tokenInput.value = "";
       localStorage.removeItem(TOKEN_KEY);
+    }
+
+    function openSaveMemoryModal() {
+      document.getElementById("memCreateStatus").textContent = "";
+      const activeProj = document.getElementById("searchProject").value.trim();
+      if (activeProj && !document.getElementById("memProject").value) {
+        document.getElementById("memProject").value = activeProj;
+      }
+      document.getElementById("saveMemoryModal").classList.add("open");
+      document.getElementById("memContent").focus();
+    }
+
+    function closeSaveMemoryModal() {
+      document.getElementById("saveMemoryModal").classList.remove("open");
     }
 
     function switchTab(name, btn) {
@@ -385,6 +465,7 @@ export function renderDashboardHtml(): string {
       document.getElementById("tab-" + name).classList.add("active");
       btn.classList.add("active");
       if (name === "audit") loadAudit();
+      if (name === "memories") refreshMemoriesAndProjects();
     }
 
     async function api(path, options = {}) {
@@ -427,6 +508,43 @@ export function renderDashboardHtml(): string {
       }
     }
 
+    async function loadProjectChips() {
+      const wrap = document.getElementById("projectChips");
+      const token = (tokenInput.value || localStorage.getItem(TOKEN_KEY) || "").trim();
+      if (!token) {
+        wrap.innerHTML = "";
+        return;
+      }
+      try {
+        const sens = document.getElementById("searchSensitivity").value;
+        const data = await api("/memories/projects?maxSensitivity=" + encodeURIComponent(sens));
+        const projects = data.projects || [];
+        const current = document.getElementById("searchProject").value.trim();
+
+        let html = '<span style="font-size:0.8rem;color:var(--muted);">Projects:</span>';
+        html += '<button type="button" class="chip ' + (!current ? 'active' : '') + '" onclick="selectProject(\\'\\')">All</button>';
+        for (const p of projects) {
+          const active = current === p.projectId ? "active" : "";
+          html += '<button type="button" class="chip ' + active + '" onclick="selectProject(\\'' + escapeAttr(p.projectId) + '\\')">' +
+            escapeHtml(p.projectId) + ' (' + p.count + ')</button>';
+        }
+        wrap.innerHTML = html;
+      } catch {
+        wrap.innerHTML = "";
+      }
+    }
+
+    function selectProject(projectId) {
+      document.getElementById("searchProject").value = projectId;
+      loadProjectChips();
+      searchMemories();
+    }
+
+    async function refreshMemoriesAndProjects() {
+      await loadProjectChips();
+      await searchMemories();
+    }
+
     async function createMemory() {
       const status = document.getElementById("memCreateStatus");
       try {
@@ -439,6 +557,8 @@ export function renderDashboardHtml(): string {
         const mem = await api("/memories", { method: "POST", body: JSON.stringify(body) });
         status.textContent = "Saved memory: " + mem.id;
         document.getElementById("memContent").value = "";
+        closeSaveMemoryModal();
+        await refreshMemoriesAndProjects();
       } catch (err) {
         status.textContent = "Error: " + err.message;
       }
@@ -446,33 +566,25 @@ export function renderDashboardHtml(): string {
 
     async function searchMemories() {
       const wrap = document.getElementById("memSearchResults");
-      wrap.innerHTML = "<div class='status-msg'>Searching...</div>";
+      const token = (tokenInput.value || localStorage.getItem(TOKEN_KEY) || "").trim();
+      if (!token) {
+        wrap.innerHTML = "<div class='status-msg'>Enter your Bearer Token above and click Connect to browse memories.</div>";
+        return;
+      }
+      wrap.innerHTML = "<div class='status-msg'>Loading...</div>";
       try {
-        const params = new URLSearchParams({ q: document.getElementById("searchQuery").value });
+        const params = new URLSearchParams();
+        const q = document.getElementById("searchQuery").value.trim();
         const proj = document.getElementById("searchProject").value.trim();
         const st = document.getElementById("searchSourceType").value;
         const sens = document.getElementById("searchSensitivity").value;
+        if (q) params.set("q", q);
         if (proj) params.set("projectId", proj);
         if (st) params.set("sourceType", st);
         params.set("maxSensitivity", sens);
 
         const data = await api("/memories/search?" + params.toString());
-        renderMemoryResults(data.results || [], true);
-      } catch (err) {
-        wrap.innerHTML = "<div class='status-msg'>Error: " + escapeHtml(err.message) + "</div>";
-      }
-    }
-
-    async function listProjectMemories() {
-      const wrap = document.getElementById("memSearchResults");
-      const proj = document.getElementById("searchProject").value.trim();
-      if (!proj) {
-        wrap.innerHTML = "<div class='status-msg'>Enter a Project ID first.</div>";
-        return;
-      }
-      try {
-        const data = await api("/memories/project/" + encodeURIComponent(proj));
-        renderMemoryResults((data.memories || []).map((m) => ({ memory: m, matchedChunk: m.content, score: 1 })), false);
+        renderMemoryResults(data.results || [], Boolean(q));
       } catch (err) {
         wrap.innerHTML = "<div class='status-msg'>Error: " + escapeHtml(err.message) + "</div>";
       }
@@ -509,8 +621,7 @@ export function renderDashboardHtml(): string {
           method: "PATCH",
           body: JSON.stringify({ content: next }),
         });
-        alert("Updated memory " + id);
-        searchMemories();
+        await refreshMemoriesAndProjects();
       } catch (err) {
         alert("Error: " + err.message);
       }
@@ -520,8 +631,7 @@ export function renderDashboardHtml(): string {
       if (!confirm("Forget memory " + id + "?")) return;
       try {
         await api("/memories/" + encodeURIComponent(id), { method: "DELETE" });
-        const el = document.getElementById("mem-" + id);
-        if (el) el.remove();
+        await refreshMemoriesAndProjects();
       } catch (err) {
         alert("Error: " + err.message);
       }
@@ -647,7 +757,12 @@ export function renderDashboardHtml(): string {
         .replace(/"/g, "&quot;");
     }
 
+    function escapeAttr(str) {
+      return String(str ?? "").replace(/\\\\/g, "\\\\\\\\").replace(/'/g, "\\\\'");
+    }
+
     checkHealth();
+    refreshMemoriesAndProjects();
   </script>
 </body>
 </html>`;
