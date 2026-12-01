@@ -1,0 +1,11 @@
+node_modules/
+dist/
+data/
+chroma/
+*.db
+*.db-wal
+*.db-shm
+.env
+coverage/
+
+implementation_done.md

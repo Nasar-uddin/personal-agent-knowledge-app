@@ -1,0 +1,156 @@
+# Graphini Personal AI Agent
+
+A local-first Personal AI Agent built with TypeScript, Node.js, SQLite (`node:sqlite`), Chroma, Fastify, and the Model Context Protocol (MCP).
+
+---
+
+## Features (Currently Implemented)
+
+- **SQLite Authoritative Store & Migrations:** Structured storage for memories, sources, conversations, messages, audit events, and future project/task tables.
+- **Chroma Vector Store + Lexical Fallback:** Semantic retrieval via Chroma collections (`personal_notes`, `chat_knowledge`, `projects`, `code`, `documentation`, `temporary_context`) with automatic SQLite lexical fallback when Chroma is offline.
+- **Memory MCP Server:** Exposes `search_memory`, `remember_fact`, `update_memory`, `forget_memory`, `list_project_memories`, and `search_conversation_history` over `stdio`.
+- **Fastify Personal Gateway:** Local-only (`127.0.0.1`) HTTP API with bearer-token authentication and redacted audit logging.
+- **Document & Chat Ingestion:** Ingest `.txt`, `.md`, `.pdf` files, web URLs, and JSON/Markdown chat exports with SHA-256 deduplication, semantic chunking, durable fact extraction, and secret/sensitivity gating.
+
+---
+
+## Prerequisites
+
+- **Node.js:** v22.5+ (tested on Node `v26.7.0`, uses built-in `node:sqlite` — no C++ build tools required)
+- **npm:** Included with Node.js (on Windows PowerShell, use `npm.cmd` if script execution policy blocks `npm.ps1`)
+- **Chroma (Optional):** Local Chroma server if you want vector embeddings in addition to SQLite lexical search
+
+---
+
+## Installation
+
+```powershell
+# 1. Install dependencies
+npm.cmd install
+
+# 2. Build TypeScript and copy SQL migrations to dist/
+npm.cmd run build
+
+# 3. Initialize/migrate the SQLite database
+npm.cmd run migrate
+```
+
+---
+
+## How to Run
+
+### 1. Start Chroma (Optional)
+
+If you have Chroma installed locally:
+
+```powershell
+chroma run --path ./chroma --port 8000
+```
+
+> If Chroma is not running, the agent automatically falls back to SQLite chunk search without crashing.
+
+### 2. Start the Personal Gateway
+
+```powershell
+npm.cmd run gateway
+```
+
+By default, the gateway listens on `http://127.0.0.1:3456` and prints a generated bearer token (unless `GATEWAY_TOKEN` is set in your environment).
+
+### 3. Connect MCP Tools to VS Code or Claude Desktop
+
+Copy the configuration from [config/mcp.example.json](file:///d:/ExperimentCode/packages/graphini/config/mcp.example.json) into your `.vscode/mcp.json` or `claude_desktop_config.json`:
+
+```json
+{
+  "mcpServers": {
+    "personal-agent-memory": {
+      "command": "node",
+      "args": ["d:/ExperimentCode/packages/graphini/dist/cli/index.js", "mcp"],
+      "env": {
+        "AGENT_DB_PATH": "d:/ExperimentCode/packages/graphini/data/agent.db",
+        "CHROMA_URL": "http://127.0.0.1:8000"
+      }
+    }
+  }
+}
+```
+
+---
+
+## How to Use
+
+### CLI Commands
+
+```powershell
+# Remember a fact
+node dist/cli/index.js remember "Graphini uses Vitest for testing" --project graphini --sensitivity normal
+
+# Search memories
+node dist/cli/index.js search "Vitest" --project graphini
+
+# Ingest a local document (.txt, .md, .pdf)
+node dist/cli/index.js ingest-file ./requirements.md --project graphini
+
+# Ingest a web page
+node dist/cli/index.js ingest-url https://modelcontextprotocol.io/docs --project graphini
+
+# Import a JSON or Markdown chat export
+node dist/cli/index.js import-chat ./exports/chat.json --project graphini --title "Architecture Notes"
+```
+
+### MCP Tools (in VS Code Chat / Claude)
+
+Once connected, your AI client can invoke:
+
+- `remember_fact(content, project?, sensitivity?, summary?)` — Store a confirmed fact (`secret` sensitivity is blocked from memory storage).
+- `search_memory(query, projectId?, sourceType?, maxSensitivity?, limit?)` — Search memories with project/sensitivity filtering and source citations.
+- `update_memory(id, content, summary?)` — Update an existing memory across SQLite and Chroma.
+- `forget_memory(id)` — Soft-delete a memory and remove its chunks.
+- `list_project_memories(project, maxSensitivity?)` — List memories scoped to a project.
+- `search_conversation_history(query, projectId?, limit?)` — Search imported/recorded chat messages.
+
+### Gateway REST API
+
+All endpoints except `/health` require `Authorization: Bearer <token>`.
+
+| Method | Endpoint | Description |
+| :--- | :--- | :--- |
+| `GET` | `/health` | Gateway and Chroma status |
+| `POST` | `/memories` | Store a new memory |
+| `GET` | `/memories/search?q=...` | Search memories (`projectId`, `sourceType`, `maxSensitivity`, `limit`) |
+| `PATCH` | `/memories/:id` | Update a memory |
+| `DELETE` | `/memories/:id` | Forget a memory |
+| `GET` | `/memories/project/:projectId` | List memories for a project |
+| `POST` | `/ingest/file` | Ingest `.txt`, `.md`, or `.pdf` file |
+| `POST` | `/ingest/url` | Fetch and ingest a web URL |
+| `POST` | `/ingest/chat` | Import chat messages or export file |
+| `GET` | `/conversations/search?q=...` | Search conversation history |
+| `GET` | `/audit` | View recent redacted audit events |
+
+---
+
+## Environment Variables
+
+| Variable | Default | Description |
+| :--- | :--- | :--- |
+| `AGENT_DB_PATH` | `./data/agent.db` | Path to SQLite database |
+| `CHROMA_URL` | `http://127.0.0.1:8000` | Chroma server URL |
+| `CHROMA_ENABLED` | `true` | Set `false` to disable Chroma queries |
+| `GATEWAY_HOST` | `127.0.0.1` | Fastify bind address |
+| `GATEWAY_PORT` | `3456` | Fastify port |
+| `GATEWAY_TOKEN` | *(auto-generated)* | Static bearer token (min 16 chars) |
+| `LOG_LEVEL` | `info` | Pino log level |
+| `AGENT_PROFILE` | `personal` | `personal`, `work`, or `public` |
+
+---
+
+## Testing & Verification
+
+```powershell
+# TypeScript typecheck
+npm.cmd run typecheck
+
+# Run automated test suite (Vitest)
+npm.cmd test
+```

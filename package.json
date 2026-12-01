@@ -1,0 +1,32 @@
+{
+  "name": "graphini-personal-agent",
+  "version": "0.1.0",
+  "description": "Personal AI Agent with SQLite, Chroma, MCP tools, and Fastify Gateway",
+  "type": "module",
+  "main": "dist/cli/index.js",
+  "scripts": {
+    "build": "tsc && node -e \"const fs=require('fs');fs.mkdirSync('dist/db/migrations',{recursive:true});fs.copyFileSync('src/db/migrations/001_initial.sql','dist/db/migrations/001_initial.sql')\"",
+    "dev": "tsx src/cli/index.ts",
+    "migrate": "tsx src/cli/index.ts migrate",
+    "gateway": "tsx src/cli/index.ts gateway",
+    "mcp": "tsx src/cli/index.ts mcp",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.1",
+    "chromadb": "^2.1.0",
+    "commander": "^13.1.0",
+    "fastify": "^5.3.2",
+    "pdf-parse": "^1.1.1",
+    "pino": "^9.6.0",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.3",
+    "@types/pdf-parse": "^1.1.4",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.3",
+    "vitest": "^3.1.2"
+  }
+}
