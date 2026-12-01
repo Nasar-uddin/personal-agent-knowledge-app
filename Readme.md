@@ -122,6 +122,21 @@ Once connected, you can type `/` in VS Code Chat to invoke the built-in prompts 
 - `/generate-project-memory` (or MCP prompt `/mcp.personal-agent-memory.generate-project-memory`) — Index/analyze the current project and save durable architecture & stack memories.
 - MCP prompt `/mcp.personal-agent-project.project-agent` — Run custom instructions using indexed project understanding and Git tools.
 
+#### Other Agents (Antigravity, Claude Code, Codex, Cursor)
+
+Make sure `npm.cmd run build` has been run so `dist/cli/index.js` exists.
+
+**Works automatically inside this repository:**
+- **Antigravity (AGY):** Reads `.agent/skills/personal-agent-memory/SKILL.md` and `.agent/workflows/personal-agent-memory.md` automatically.
+- **Claude Code:** Reads `.mcp.json` and `.claude/commands/personal-agent-memory.md` (with `$ARGUMENTS`) automatically when launched in this folder (approve the `.mcp.json` servers on first prompt).
+- **Cursor:** Reads `.cursor/mcp.json` and `.cursor/commands/personal-agent-memory.md` automatically when opening this folder (enable the MCP toggle in Cursor Settings if prompted).
+
+**Requires a one-time global config copy:**
+- **OpenAI Codex CLI:** `.agents/skills/personal-agent-memory/SKILL.md` and `AGENTS.md` load automatically, but MCP servers must be added to your global `~/.codex/config.toml` (`C:\Users\<YourUser>\.codex\config.toml`) using [config/codex.mcp.example.toml](file:///d:/ExperimentCode/packages/graphini/config/codex.mcp.example.toml).
+- **Claude Desktop:** Copy the `mcpServers` block from [config/mcp.example.json](file:///d:/ExperimentCode/packages/graphini/config/mcp.example.json) into `%APPDATA%\Claude\claude_desktop_config.json` and restart Claude Desktop.
+
+> **Using across other projects:** All MCP configs use absolute paths to `dist/cli/index.js` and `data/agent.db`. To use `/personal-agent-memory` in any repository, copy the skill/command and MCP config into your user-global directories (`~/.claude/commands/`, `~/.gemini/antigravity/skills/`, `~/.codex/config.toml`, etc.).
+
 Your AI client can also invoke these MCP tools directly:
 
 - `remember_fact(content, project?, sensitivity?, summary?)` — Store a confirmed fact (`secret` sensitivity is blocked from memory storage).
